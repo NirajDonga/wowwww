@@ -1,0 +1,16 @@
+import { useEffect, useState } from "react";
+import { Plus, Wallet, Trash2 } from "lucide-react";
+import api from "../api";
+import Modal from "../components/Modal";
+import { money, currentMonth } from "../utils";
+const blank={category:"Food",amount:"",month:currentMonth(),alertThreshold:80};
+export default function Budgets(){
+ const [items,setItems]=useState([]),[modal,setModal]=useState(false),[form,setForm]=useState(blank),[error,setError]=useState("");
+ const load=()=>api.get("/budgets").then(r=>setItems(r.data.items)).catch(e=>setError(e.response?.data?.message||"Unable to load budgets."));
+ useEffect(()=>{load();},[]);
+ const save=async e=>{e.preventDefault();try{await api.post("/budgets",form);setModal(false);setForm(blank);load();}catch(e){setError(e.response?.data?.message||"Could not save budget.");}};
+ const remove=async id=>{if(confirm("Delete this budget?")){await api.delete(`/budgets/${id}`);load();}};
+ return <div className="page-content"><div className="page-heading"><div><div className="eyebrow">PLAN WITH PURPOSE</div><h1>Budgets</h1><p>Set spending limits and stay on track.</p></div><button className="btn btn-primary" onClick={()=>setModal(true)}><Plus size={17}/> Create budget</button></div>{error&&<div className="notice-banner">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
+ <div className="budget-grid">{items.map(b=>{const pct=Math.min(100,Math.round(b.spent/b.amount*100)),over=b.spent>b.amount;return <div className="panel budget-card" key={b._id}><div className="budget-card-head"><span className="budget-icon"><Wallet size={18}/></span><button className="icon-button danger" onClick={()=>remove(b._id)}><Trash2 size={16}/></button></div><div className="budget-category">{b.category}</div><div className="budget-month">{b.month}</div><div className="budget-amounts"><strong>{money(b.spent)}</strong><span>of {money(b.amount)}</span></div><div className="progress-track"><div className={`progress-fill ${over?"over":pct>=b.alertThreshold?"warn":""}`} style={{width:`${pct}%`}}/></div><div className="progress-caption"><span>{pct}% used</span><span>{over?`${money(b.spent-b.amount)} over`:money(b.amount-b.spent)+" left"}</span></div></div>})}{!items.length&&<div className="panel empty-state"><div className="empty-icon"><Wallet/></div><b>No budgets yet</b><span>Create a category budget to track your spending.</span></div>}</div>
+ {modal&&<Modal title="Create a budget" onClose={()=>setModal(false)}><form className="form-stack" onSubmit={async e=>{e.preventDefault();await save(e);}}><label>Category<select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{["Food","Transport","Shopping","Bills","Health","Entertainment","Education","Travel","Other"].map(x=><option key={x}>{x}</option>)}</select></label><label>Monthly limit<input type="number" min="1" step="0.01" required value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})}/></label><label>Month<input type="month" required value={form.month} onChange={e=>setForm({...form,month:e.target.value})}/></label><label>Alert threshold (%)<input type="number" min="1" max="100" value={form.alertThreshold} onChange={e=>setForm({...form,alertThreshold:e.target.value})}/></label><button className="btn btn-primary btn-full">Save budget</button></form></Modal>}</div>;
+}
